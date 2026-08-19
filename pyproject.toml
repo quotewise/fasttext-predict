@@ -1,6 +1,6 @@
 [project]
 name = "fasttext-predict-v2"
-version = "1.0.1"
+version = "1.1.0"
 description = "fasttext with wheels and no external dependency, but only the predict method (<1MB)"
 readme = "README.rst"
 license = "MIT"
@@ -25,6 +25,16 @@ requires-python = ">=3.11"
 
 [tool.cibuildwheel]
 build = "cp311-* cp312-* cp313-* cp314-*"
+# Build every architecture the runner can build natively; the workflow provides
+# one runner per architecture (x86_64/aarch64 on Linux, AMD64/ARM64 on Windows,
+# x86_64/arm64 on macOS).
+archs = ["auto"]
+build-verbosity = 1
+test-command = "python -c \"import fasttext; assert fasttext.load_model\""
+
+[tool.cibuildwheel.macos.environment]
+# fasttext is compiled as C++17, which needs at least macOS 10.13 on x86_64.
+MACOSX_DEPLOYMENT_TARGET = "10.13"
 
 [build-system]
 requires = ["setuptools>=42", "pybind11>=2.10.0", "wheel"]

@@ -9,36 +9,21 @@
 #pragma once
 
 #include <istream>
-#include <ostream>
 #include <string>
-#include <unordered_set>
-#include <vector>
 
 namespace fasttext {
 
 enum class model_name : int { cbow = 1, sg, sup };
 enum class loss_name : int { hs = 1, ns, softmax, ova };
-enum class metric_name : int {
-  f1score = 1,
-  f1scoreLabel,
-  precisionAtRecall,
-  precisionAtRecallLabel,
-  recallAtPrecision,
-  recallAtPrecisionLabel
-};
-
+// Header fields of a model file. load() reads them in file order; label and
+// qout are not stored in the header but are needed at predict time.
 class Args {
  public:
   Args();
-  std::string input;
-  std::string output;
-  double lr;
-  int lrUpdateRate;
   int dim;
   int ws;
   int epoch;
   int minCount;
-  int minCountLabel;
   int neg;
   int wordNgrams;
   loss_name loss;
@@ -46,21 +31,11 @@ class Args {
   int bucket;
   int minn;
   int maxn;
-  int thread;
+  int lrUpdateRate;
   double t;
   std::string label;
-  int verbose;
-  std::string pretrainedVectors;
-  bool saveOutput;
-  int seed;
-
   bool qout;
-  bool retrain;
-  bool qnorm;
-  size_t cutoff;
-  size_t dsub;
 
   void load(std::istream&);
-
 };
 } // namespace fasttext

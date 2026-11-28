@@ -15,20 +15,14 @@
 
 namespace fasttext {
 
-Model::State::State(int32_t hiddenSize, int32_t outputSize, int32_t seed)
-    : lossValue_(0.0),
-      nexamples_(0),
-      hidden(hiddenSize),
-      output(outputSize),
-      grad(hiddenSize),
-      rng(seed) {}
+Model::State::State(int32_t hiddenSize, int32_t outputSize)
+    : hidden(hiddenSize), output(outputSize) {}
 
 Model::Model(
     std::shared_ptr<Matrix> wi,
     std::shared_ptr<Matrix> wo,
-    std::shared_ptr<Loss> loss,
-    bool normalizeGradient)
-    : wi_(wi), wo_(wo), loss_(loss), normalizeGradient_(normalizeGradient) {}
+    std::shared_ptr<Loss> loss)
+    : wi_(wi), wo_(wo), loss_(loss) {}
 
 void Model::computeHidden(const std::vector<int32_t>& input, State& state)
     const {
@@ -46,11 +40,14 @@ void Model::predict(
     real threshold,
     Predictions& heap,
     State& state) const {
+  const int32_t osz = wo_->size(0); // output size
   if (k == Model::kUnlimitedPredictions) {
-    k = wo_->size(0); // output size
+    k = osz;
   } else if (k <= 0) {
     throw std::invalid_argument("k needs to be 1 or higher!");
   }
+  k = std::min(k, osz); // heap.reserve(k + 1) below; k can be INT32_MAX
+
   heap.reserve(k + 1);
   computeHidden(input, state);
 

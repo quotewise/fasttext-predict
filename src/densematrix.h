@@ -29,7 +29,6 @@ class DenseMatrix : public Matrix {
  public:
   DenseMatrix();
   explicit DenseMatrix(int64_t, int64_t);
-  explicit DenseMatrix(int64_t m, int64_t n, real* dataPtr);
   DenseMatrix(const DenseMatrix&) = default;
   DenseMatrix(DenseMatrix&&) noexcept;
   DenseMatrix& operator=(const DenseMatrix&) = delete;
@@ -51,21 +50,10 @@ class DenseMatrix : public Matrix {
     return data_[i * n_ + j];
   };
 
-  inline int64_t rows() const {
-    return m_;
-  }
-  inline int64_t cols() const {
-    return n_;
-  }
 
   real dotRow(const Vector&, int64_t) const override;
   void addRowToVector(Vector& x, int32_t i) const override;
   void addRowToVector(Vector& x, int32_t i, real a) const override;
   void load(std::istream&) override;
-
-  class EncounteredNaNError : public std::runtime_error {
-   public:
-    EncounteredNaNError() : std::runtime_error("Encountered NaN.") {}
-  };
 };
 } // namespace fasttext

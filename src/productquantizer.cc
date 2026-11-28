@@ -7,6 +7,7 @@
  */
 
 #include "productquantizer.h"
+#include "utils.h"
 
 #include <algorithm>
 #include <iostream>
@@ -16,28 +17,7 @@
 
 namespace fasttext {
 
-ProductQuantizer::ProductQuantizer(int32_t dim, int32_t dsub)
-    : dim_(dim),
-      nsubq_(dim / dsub),
-      dsub_(dsub),
-      centroids_(dim * ksub_),
-      rng(seed_) {
-  lastdsub_ = dim_ % dsub;
-  if (lastdsub_ == 0) {
-    lastdsub_ = dsub_;
-  } else {
-    nsubq_++;
-  }
-}
-
 const real* ProductQuantizer::get_centroids(int32_t m, uint8_t i) const {
-  if (m == nsubq_ - 1) {
-    return &centroids_[m * ksub_ * dsub_ + i * lastdsub_];
-  }
-  return &centroids_[(m * ksub_ + i) * dsub_];
-}
-
-real* ProductQuantizer::get_centroids(int32_t m, uint8_t i) {
   if (m == nsubq_ - 1) {
     return &centroids_[m * ksub_ * dsub_ + i * lastdsub_];
   }
@@ -87,10 +67,24 @@ void ProductQuantizer::load(std::istream& in) {
   in.read((char*)&nsubq_, sizeof(nsubq_));
   in.read((char*)&dsub_, sizeof(dsub_));
   in.read((char*)&lastdsub_, sizeof(lastdsub_));
-  centroids_.resize(dim_ * ksub_);
-  for (auto i = 0; i < centroids_.size(); i++) {
-    in.read((char*)&centroids_[i], sizeof(real));
+  checkStream(in, "quantizer header");
+  // get_centroids() and addcode()/mulcode() index by these; they must agree.
+  if (dim_ <= 0 || dsub_ <= 0 || nsubq_ <= 0 || lastdsub_ <= 0 ||
+      lastdsub_ > dsub_ || int64_t(nsubq_ - 1) * dsub_ + lastdsub_ != dim_) {
+    invalidModel("inconsistent quantizer");
   }
+  checkAvailable(in, int64_t(dim_) * ksub_, sizeof(real), "quantizer");
+  centroids_.resize(int64_t(dim_) * ksub_);
+  in.read((char*)centroids_.data(), centroids_.size() * sizeof(real));
+  checkStream(in, "quantizer");
+}
+
+int32_t ProductQuantizer::dim() const {
+  return dim_;
+}
+
+int32_t ProductQuantizer::nsubq() const {
+  return nsubq_;
 }
 
 } // namespace fasttext

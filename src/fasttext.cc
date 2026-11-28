@@ -11,9 +11,8 @@
 #include "quantmatrix.h"
 
 #include <algorithm>
-#include <iomanip>
-#include <iostream>
-#include <numeric>
+#include <cmath>
+#include <fstream>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -24,8 +23,7 @@ namespace fasttext {
 constexpr int32_t FASTTEXT_VERSION = 12; /* Version 1b */
 constexpr int32_t FASTTEXT_FILEFORMAT_MAGIC_INT32 = 793712314;
 
-FastText::FastText()
-    : quant_(false), wordVectors_(nullptr), trainException_(nullptr) {}
+FastText::FastText() : quant_(false) {}
 
 void FastText::addInputVector(Vector& vec, int32_t ind) const {
   vec.addRow(*input_, ind);
@@ -65,13 +63,14 @@ std::shared_ptr<Loss> FastText::createLoss(std::shared_ptr<Matrix>& output) {
     case loss_name::hs:
       return std::make_shared<HierarchicalSoftmaxLoss>(
           output, getTargetCounts());
-    case loss_name::ns:
-      return std::make_shared<NegativeSamplingLoss>(
-          output, args_->neg, getTargetCounts());
     case loss_name::softmax:
       return std::make_shared<SoftmaxLoss>(output);
+    case loss_name::ns:
     case loss_name::ova:
-      return std::make_shared<OneVsAllLoss>(output);
+      // Negative sampling and one-vs-all differ only in training; both
+      // predict with independent sigmoids. Skipping NegativeSamplingLoss
+      // skips its 10M-entry sampling table (~107 MB peak at load).
+      return std::make_shared<BinaryLogisticLoss>(output);
     default:
       throw std::runtime_error("Unknown loss");
   }
@@ -112,8 +111,7 @@ std::vector<int64_t> FastText::getTargetCounts() const {
 
 void FastText::buildModel() {
   auto loss = createLoss(output_);
-  bool normalizeGradient = (args_->model == model_name::sup);
-  model_ = std::make_shared<Model>(input_, output_, loss, normalizeGradient);
+  model_ = std::make_shared<Model>(input_, output_, loss);
 }
 
 void FastText::loadModel(std::istream& in) {
@@ -125,10 +123,13 @@ void FastText::loadModel(std::istream& in) {
     // backward compatibility: old supervised models do not use char ngrams.
     args_->maxn = 0;
   }
+  // bucket divides subword and word n-gram hashes.
+  if (args_->bucket == 0 && (args_->maxn > 0 || args_->wordNgrams > 1)) {
+    invalidModel("bucket is 0 but the model uses subwords or word n-grams");
+  }
   dict_ = std::make_shared<Dictionary>(args_, in);
 
-  bool quant_input;
-  in.read((char*)&quant_input, sizeof(bool));
+  bool quant_input = readBool(in, "input matrix flag");
   if (quant_input) {
     quant_ = true;
     input_ = std::make_shared<QuantMatrix>();
@@ -142,11 +143,27 @@ void FastText::loadModel(std::istream& in) {
         "See issue #332 on Github for more information.\n");
   }
 
-  in.read((char*)&args_->qout, sizeof(bool));
+  args_->qout = readBool(in, "output matrix flag");
   if (quant_ && args_->qout) {
     output_ = std::make_shared<QuantMatrix>();
   }
   output_->load(in);
+
+  // Every row index the dictionary can produce must exist, and every row must
+  // be dim wide (rows are added into dim-sized vectors).
+  const int64_t ngramRows =
+      dict_->isPruned() ? dict_->pruneSize() : int64_t(args_->bucket);
+  if (input_->size(1) != args_->dim ||
+      input_->size(0) < int64_t(dict_->nwords()) + ngramRows) {
+    invalidModel("input matrix does not match the dictionary");
+  }
+  const int64_t outputRows = args_->model == model_name::sup
+      ? dict_->nlabels()
+      : dict_->nwords();
+  if (outputRows < 1 || output_->size(0) != outputRows ||
+      output_->size(1) != args_->dim) {
+    invalidModel("output matrix does not match the dictionary");
+  }
 
   buildModel();
 }
@@ -192,7 +209,7 @@ void FastText::predict(
   if (words.empty()) {
     return;
   }
-  Model::State state(args_->dim, dict_->nlabels(), 0);
+  Model::State state(args_->dim, dict_->nlabels());
   if (args_->model != model_name::sup) {
     throw std::invalid_argument("Model needs to be supervised for prediction!");
   }
@@ -214,8 +231,9 @@ bool FastText::predictLine(
   Predictions linePredictions;
   predict(k, words, linePredictions, threshold);
   for (const auto& p : linePredictions) {
-    predictions.push_back(
-        std::make_pair(std::exp(p.first), dict_->getLabel(p.second)));
+    // exp(log(p)) can round a hair above 1.
+    predictions.push_back(std::make_pair(
+        std::min(std::exp(p.first), real(1)), dict_->getLabel(p.second)));
   }
 
   return true;

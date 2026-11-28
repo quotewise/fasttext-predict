@@ -66,12 +66,4 @@ void Vector::mul(const Matrix& A, const Vector& vec) {
   }
 }
 
-std::ostream& operator<<(std::ostream& os, const Vector& v) {
-  os << std::setprecision(5);
-  for (int64_t j = 0; j < v.size(); j++) {
-    os << v[j] << ' ';
-  }
-  return os;
-}
-
 } // namespace fasttext

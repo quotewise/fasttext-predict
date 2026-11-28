@@ -1,7 +1,7 @@
 [project]
 name = "fasttext-predict-v2"
 version = "1.1.0"
-description = "fasttext with wheels and no external dependency, but only the predict method (<1MB)"
+description = "fasttext inference (predict, labels, word and sentence vectors) with no numpy or other runtime dependency"
 readme = "README.rst"
 license = "MIT"
 authors = [{ name = "snapAddy GmbH", email = "info@snapaddy.com" }]
@@ -23,19 +23,37 @@ classifiers = [
 ]
 requires-python = ">=3.11"
 
+[dependency-groups]
+dev = ["pytest", "mypy"]
+
+[tool.mypy]
+files = ["python/fasttext_module/fasttext"]
+# Finds fasttext_pybind.pyi, the extension's signatures.
+mypy_path = "python/fasttext_module"
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["network: downloads a real model; skipped when offline"]
+# A hang (e.g. a loader regression on a corrupt file) dumps every thread's stack.
+faulthandler_timeout = 60
+
 [tool.cibuildwheel]
-build = "cp311-* cp312-* cp313-* cp314-*"
+# cp314t: free-threaded CPython (no GIL); predict scales across threads.
+build = "cp311-* cp312-* cp313-* cp314-* cp314t-*"
 # Build every architecture the runner can build natively; the workflow provides
 # one runner per architecture (x86_64/aarch64 on Linux, AMD64/ARM64 on Windows,
 # x86_64/arm64 on macOS).
 archs = ["auto"]
 build-verbosity = 1
-test-command = "python -c \"import fasttext; assert fasttext.load_model\""
+test-requires = "pytest"
+test-command = "pytest {project}/tests -m \"not network\""
 
 [tool.cibuildwheel.macos.environment]
 # fasttext is compiled as C++17, which needs at least macOS 10.13 on x86_64.
 MACOSX_DEPLOYMENT_TARGET = "10.13"
 
 [build-system]
-requires = ["setuptools>=42", "pybind11>=2.10.0", "wheel"]
+# 3.0 for free-threaded CPython 3.14t support (mod_gil_not_used needs 2.13).
+requires = ["setuptools>=42", "pybind11>=3.0", "wheel"]
 build-backend = "setuptools.build_meta"

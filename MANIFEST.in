@@ -1,4 +1,4 @@
 include LICENSE
 
-recursive-include python *.md *.rst
+include python/fasttext_module/fasttext/py.typed
 recursive-include src *.h

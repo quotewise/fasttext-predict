@@ -23,9 +23,6 @@ DenseMatrix::DenseMatrix(int64_t m, int64_t n) : Matrix(m, n), data_(m * n) {}
 DenseMatrix::DenseMatrix(DenseMatrix&& other) noexcept
     : Matrix(other.m_, other.n_), data_(std::move(other.data_)) {}
 
-DenseMatrix::DenseMatrix(int64_t m, int64_t n, real* dataPtr)
-    : Matrix(m, n), data_(dataPtr, dataPtr + (m * n)) {}
-
 real DenseMatrix::dotRow(const Vector& vec, int64_t i) const {
   assert(i >= 0);
   assert(i < m_);
@@ -33,9 +30,6 @@ real DenseMatrix::dotRow(const Vector& vec, int64_t i) const {
   real d = 0.0;
   for (int64_t j = 0; j < n_; j++) {
     d += at(i, j) * vec[j];
-  }
-  if (std::isnan(d)) {
-    throw EncounteredNaNError();
   }
   return d;
 }
@@ -61,8 +55,15 @@ void DenseMatrix::addRowToVector(Vector& x, int32_t i, real a) const {
 void DenseMatrix::load(std::istream& in) {
   in.read((char*)&m_, sizeof(int64_t));
   in.read((char*)&n_, sizeof(int64_t));
+  checkStream(in, "matrix header");
+  if (m_ < 0 || n_ < 0 ||
+      (n_ > 0 && m_ > std::numeric_limits<int64_t>::max() / n_)) {
+    invalidModel("bad matrix shape");
+  }
+  checkAvailable(in, m_ * n_, sizeof(real), "matrix");
   data_ = std::vector<real>(m_ * n_);
   in.read((char*)data_.data(), m_ * n_ * sizeof(real));
+  checkStream(in, "matrix");
 }
 
 } // namespace fasttext

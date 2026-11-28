@@ -54,6 +54,4 @@ class Vector {
   void mul(const Matrix&, const Vector&);
 };
 
-std::ostream& operator<<(std::ostream&, const Vector&);
-
 } // namespace fasttext

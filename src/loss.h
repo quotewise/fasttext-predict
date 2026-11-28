@@ -30,10 +30,8 @@ class Loss {
 
  protected:
   std::vector<real> t_sigmoid_;
-  std::vector<real> t_log_;
   std::shared_ptr<Matrix>& wo_;
 
-  real log(real x) const;
   real sigmoid(real x) const;
 
  public:
@@ -56,41 +54,14 @@ class BinaryLogisticLoss : public Loss {
   void computeOutput(Model::State& state) const override;
 };
 
-class OneVsAllLoss : public BinaryLogisticLoss {
- public:
-  explicit OneVsAllLoss(std::shared_ptr<Matrix>& wo);
-  ~OneVsAllLoss() noexcept override = default;
-};
-
-class NegativeSamplingLoss : public BinaryLogisticLoss {
- protected:
-  static const int32_t NEGATIVE_TABLE_SIZE = 10000000;
-
-  int neg_;
-  std::vector<int32_t> negatives_;
-  std::uniform_int_distribution<size_t> uniform_;
-
- public:
-  explicit NegativeSamplingLoss(
-      std::shared_ptr<Matrix>& wo,
-      int neg,
-      const std::vector<int64_t>& targetCounts);
-  ~NegativeSamplingLoss() noexcept override = default;
-
-};
-
 class HierarchicalSoftmaxLoss : public BinaryLogisticLoss {
  protected:
   struct Node {
-    int32_t parent;
     int32_t left;
     int32_t right;
     int64_t count;
-    bool binary;
   };
 
-  std::vector<std::vector<int32_t>> paths_;
-  std::vector<std::vector<bool>> codes_;
   std::vector<Node> tree_;
   int32_t osz_;
   void buildTree(const std::vector<int64_t>& counts);

@@ -6,39 +6,41 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#include <args.h>
 #include <fasttext.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <real.h>
 #include <vector.h>
-#include <cmath>
-#include <iterator>
+#include <numeric>
+#include <optional>
 #include <sstream>
-#include <stdexcept>
+#include <string>
+#include <vector>
 
 using namespace pybind11::literals;
 namespace py = pybind11;
+
+// Releases the GIL for calls with enough text to be worth it. Handing the GIL
+// to a waiting thread and taking it back costs more than ~3 us of predict
+// work: on lid.176 with CPython 3.13 and 4 threads, releasing made 100-byte
+// lines 17% slower and 300-byte lines 2.5x faster; the crossover is ~140 bytes.
+class ReleaseGilFor {
+  std::optional<py::gil_scoped_release> release_;
+
+ public:
+  explicit ReleaseGilFor(size_t textBytes) {
+    if (textBytes >= 150) {
+      release_.emplace();
+    }
+  }
+};
 
 py::str castToPythonString(const std::string& s, const char* onUnicodeError) {
   PyObject* handle = PyUnicode_DecodeUTF8(s.data(), s.length(), onUnicodeError);
   if (!handle) {
     throw py::error_already_set();
   }
-
-  // py::str's constructor from a PyObject assumes the string has been encoded
-  // for python 2 and not encoded for python 3 :
-  // https://github.com/pybind/pybind11/blob/ccbe68b084806dece5863437a7dc93de20bd9b15/include/pybind11/pytypes.h#L930
-#if PY_MAJOR_VERSION < 3
-  PyObject* handle_encoded =
-      PyUnicode_AsEncodedString(handle, "utf-8", onUnicodeError);
-  Py_DECREF(handle);
-  handle = handle_encoded;
-#endif
-
-  py::str handle_str = py::str(handle);
-  Py_DECREF(handle);
-  return handle_str;
+  return py::reinterpret_steal<py::str>(handle);
 }
 
 std::vector<std::pair<fasttext::real, py::str>> castToPythonString(
@@ -55,7 +57,22 @@ std::vector<std::pair<fasttext::real, py::str>> castToPythonString(
   return transformedPredictions;
 }
 
-PYBIND11_MODULE(fasttext_pybind, m) {
+// Free-threading safe: after loading, every method only reads the model and
+// keeps per-call state on the stack.
+PYBIND11_MODULE(fasttext_pybind, m, py::mod_gil_not_used()) {
+  m.def("tokenize", [](const std::string& text) {
+    ReleaseGilFor release(text.size());
+    std::vector<std::string> tokens;
+    std::stringstream ioss(text);
+    std::string token;
+    while (!ioss.eof()) {
+      while (fasttext::Dictionary::readWord(ioss, token)) {
+        tokens.push_back(token);
+      }
+    }
+    return tokens;
+  });
+
   py::class_<fasttext::FastText>(m, "fasttext")
       .def(py::init<>())
       .def(
@@ -70,10 +87,12 @@ PYBIND11_MODULE(fasttext_pybind, m) {
              int32_t k,
              fasttext::real threshold,
              const char* onUnicodeError) {
-            std::stringstream ioss(text);
             std::vector<std::pair<fasttext::real, std::string>> predictions;
-            m.predictLine(ioss, predictions, k, threshold);
-
+            {
+              ReleaseGilFor release(text.size());
+              std::stringstream ioss(text);
+              m.predictLine(ioss, predictions, k, threshold);
+            }
             return castToPythonString(predictions, onUnicodeError);
           })
       .def(
@@ -85,13 +104,22 @@ PYBIND11_MODULE(fasttext_pybind, m) {
              int32_t k,
              fasttext::real threshold,
              const char* onUnicodeError) {
+            std::vector<std::vector<std::pair<fasttext::real, std::string>>>
+                all(lines.size());
+            {
+              ReleaseGilFor release(std::accumulate(
+                  lines.begin(), lines.end(), size_t(0),
+                  [](size_t n, const std::string& l) { return n + l.size(); }));
+              for (size_t i = 0; i < lines.size(); i++) {
+                std::stringstream ioss(lines[i]);
+                m.predictLine(ioss, all[i], k, threshold);
+              }
+            }
             std::vector<std::vector<py::str>> allLabels;
             std::vector<std::vector<fasttext::real>> allProbabilities;
-            std::vector<std::pair<fasttext::real, std::string>> predictions;
-
-            for (const std::string& text : lines) {
-              std::stringstream ioss(text);
-              m.predictLine(ioss, predictions, k, threshold);
+            allLabels.reserve(all.size());
+            allProbabilities.reserve(all.size());
+            for (const auto& predictions : all) {
               std::vector<fasttext::real> probabilities;
               std::vector<py::str> labels;
 
@@ -135,19 +163,6 @@ PYBIND11_MODULE(fasttext_pybind, m) {
                 labels_list, labels_freq);
           })
       .def(
-          "tokenize",
-          [](fasttext::FastText& m, const std::string text) {
-            std::vector<std::string> text_split;
-            std::stringstream ioss(text);
-            std::string token;
-            while (!ioss.eof()) {
-              while (fasttext::Dictionary::readWord(ioss, token)) {
-                text_split.push_back(token);
-              }
-            }
-            return text_split;
-          })
-      .def(
           "getWordId",
           [](fasttext::FastText& m, const std::string& word) {
             return m.getWordId(word);
@@ -169,12 +184,16 @@ PYBIND11_MODULE(fasttext_pybind, m) {
       .def(
           "getSentenceVector",
           [](fasttext::FastText& m, const std::string text) {
+            ReleaseGilFor release(text.size());
             fasttext::Vector vec(m.getDimension());
             std::stringstream ioss(text);
             m.getSentenceVector(ioss, vec);
             return std::vector<fasttext::real>(
                 vec.data(), vec.data() + vec.size());
           })
+      .def(
+          "getNWords",
+          [](fasttext::FastText& m) { return m.getDictionary()->nwords(); })
       .def("getDimension", [](fasttext::FastText& m) { return m.getDimension(); })
       .def("isQuant", [](fasttext::FastText& m) { return m.isQuant(); });
 }

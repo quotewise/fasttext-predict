@@ -8,9 +8,10 @@
 
 #pragma once
 
-#include <atomic>
-#include <functional>
-#include <iostream>
+#include <istream>
+#include <memory>
+#include <string>
+#include <vector>
 
 #include "args.h"
 #include "densematrix.h"
@@ -24,21 +25,14 @@
 namespace fasttext {
 
 class FastText {
- public:
-  using TrainCallback =
-      std::function<void(float, float, double, double, int64_t)>;
-
  protected:
   std::shared_ptr<Args> args_;
   std::shared_ptr<Dictionary> dict_;
   std::shared_ptr<Matrix> input_;
   std::shared_ptr<Matrix> output_;
   std::shared_ptr<Model> model_;
-  std::atomic<real> loss_{};
   bool quant_;
   int32_t version;
-  std::unique_ptr<DenseMatrix> wordVectors_;
-  std::exception_ptr trainException_;
 
   bool checkModel(std::istream&);
   std::vector<int64_t> getTargetCounts() const;

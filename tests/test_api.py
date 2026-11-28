@@ -51,6 +51,14 @@ def test_word_vector_without_subwords_is_zero_for_oov():
     assert any(model.get_word_vector("goal"))
 
 
+def test_word_vector_of_a_label_is_oov():
+    # A label's id is past the words, and this model has no bucket rows, so
+    # using it as a row read past the input matrix (caught under ASan).
+    model = load("sup_hs.bin")
+    for label in model.get_labels():
+        assert not any(model.get_word_vector(label))
+
+
 def test_word_vector_with_subwords_for_oov():
     assert any(load("sup_softmax.bin").get_word_vector("goals"))
 

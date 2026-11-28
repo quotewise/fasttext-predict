@@ -64,7 +64,8 @@ const std::vector<int32_t>& Dictionary::getSubwords(int32_t i) const {
 const std::vector<int32_t> Dictionary::getSubwords(
     const std::string& word) const {
   int32_t i = getId(word);
-  if (i >= 0) {
+  // Labels have ids past the words, but no input-matrix row of their own.
+  if (i >= 0 && i < nwords_) {
     return getSubwords(i);
   }
   std::vector<int32_t> ngrams;

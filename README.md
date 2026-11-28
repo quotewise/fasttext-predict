@@ -58,6 +58,7 @@ This is a fork of [snapADDY/fasttext-predict](https://github.com/snapADDY/fastte
 * **Probabilities are exact.** Official fasttext returns each probability plus 1e-5, so confident predictions come back as 1.00001, and on hierarchical-softmax models (such as `lid.176`) labels under 1e-5 are dropped even with `threshold=0` (`k=-1` returned 167 of 176 labels). This package returns the true probability, at most 1.0, and `k=-1` returns every label. Values differ from official fasttext by about 1e-5.
 * Loading a model trained with negative-sampling loss (the default for unsupervised models, and Facebook's published `cc.*` vectors) skips a training-only table, using about 100 MB less memory.
 * `predict` on a single string returns `((), ())` when nothing passes the threshold.
+* `get_word_vector` on a label treats it as an out-of-vocabulary string. Official fasttext uses the label's id as a matrix row, which returns an unrelated vector, or reads past the matrix on models without subwords.
 
 ## Development
 

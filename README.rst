@@ -99,6 +99,9 @@ fasttext build, except for the deliberate fix below.
    training-only table, using about 100 MB less memory.
 -  ``predict`` on a single string returns ``((), ())`` when nothing passes
    the threshold.
+-  ``get_word_vector`` on a label treats it as an out-of-vocabulary string.
+   Official fasttext uses the label's id as a matrix row, which returns an
+   unrelated vector, or reads past the matrix on models without subwords.
 
 Development
 -----------

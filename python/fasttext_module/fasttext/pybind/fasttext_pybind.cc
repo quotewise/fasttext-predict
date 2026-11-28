@@ -11,12 +11,29 @@
 #include <pybind11/stl.h>
 #include <real.h>
 #include <vector.h>
+#include <numeric>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
 
 using namespace pybind11::literals;
 namespace py = pybind11;
+
+// Releases the GIL for calls with enough text to be worth it. Handing the GIL
+// to a waiting thread and taking it back costs more than ~3 us of predict
+// work: on lid.176 with CPython 3.13 and 4 threads, releasing made 100-byte
+// lines 17% slower and 300-byte lines 2.5x faster; the crossover is ~140 bytes.
+class ReleaseGilFor {
+  std::optional<py::gil_scoped_release> release_;
+
+ public:
+  explicit ReleaseGilFor(size_t textBytes) {
+    if (textBytes >= 150) {
+      release_.emplace();
+    }
+  }
+};
 
 py::str castToPythonString(const std::string& s, const char* onUnicodeError) {
   PyObject* handle = PyUnicode_DecodeUTF8(s.data(), s.length(), onUnicodeError);
@@ -42,7 +59,7 @@ std::vector<std::pair<fasttext::real, py::str>> castToPythonString(
 
 PYBIND11_MODULE(fasttext_pybind, m) {
   m.def("tokenize", [](const std::string& text) {
-    py::gil_scoped_release release;
+    ReleaseGilFor release(text.size());
     std::vector<std::string> tokens;
     std::stringstream ioss(text);
     std::string token;
@@ -70,7 +87,7 @@ PYBIND11_MODULE(fasttext_pybind, m) {
              const char* onUnicodeError) {
             std::vector<std::pair<fasttext::real, std::string>> predictions;
             {
-              py::gil_scoped_release release;
+              ReleaseGilFor release(text.size());
               std::stringstream ioss(text);
               m.predictLine(ioss, predictions, k, threshold);
             }
@@ -88,7 +105,9 @@ PYBIND11_MODULE(fasttext_pybind, m) {
             std::vector<std::vector<std::pair<fasttext::real, std::string>>>
                 all(lines.size());
             {
-              py::gil_scoped_release release;
+              ReleaseGilFor release(std::accumulate(
+                  lines.begin(), lines.end(), size_t(0),
+                  [](size_t n, const std::string& l) { return n + l.size(); }));
               for (size_t i = 0; i < lines.size(); i++) {
                 std::stringstream ioss(lines[i]);
                 m.predictLine(ioss, all[i], k, threshold);
@@ -155,7 +174,6 @@ PYBIND11_MODULE(fasttext_pybind, m) {
       .def(
           "getWordVector",
           [](fasttext::FastText& m, const std::string word) {
-            py::gil_scoped_release release;
             fasttext::Vector vec(m.getDimension());
             m.getWordVector(vec, word);
             return std::vector<fasttext::real>(
@@ -164,7 +182,7 @@ PYBIND11_MODULE(fasttext_pybind, m) {
       .def(
           "getSentenceVector",
           [](fasttext::FastText& m, const std::string text) {
-            py::gil_scoped_release release;
+            ReleaseGilFor release(text.size());
             fasttext::Vector vec(m.getDimension());
             std::stringstream ioss(text);
             m.getSentenceVector(ioss, vec);

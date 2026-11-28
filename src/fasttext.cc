@@ -24,6 +24,40 @@ namespace fasttext {
 constexpr int32_t FASTTEXT_VERSION = 12; /* Version 1b */
 constexpr int32_t FASTTEXT_FILEFORMAT_MAGIC_INT32 = 793712314;
 
+FastText::FastText()
+    : quant_(false), wordVectors_(nullptr), trainException_(nullptr) {}
+
+void FastText::addInputVector(Vector& vec, int32_t ind) const {
+  vec.addRow(*input_, ind);
+}
+
+std::shared_ptr<const Dictionary> FastText::getDictionary() const {
+  return dict_;
+}
+
+int32_t FastText::getWordId(const std::string& word) const {
+  return dict_->getId(word);
+}
+
+int32_t FastText::getLabelId(const std::string& label) const {
+  int32_t labelId = dict_->getId(label);
+  if (labelId != -1) {
+    labelId -= dict_->nwords();
+  }
+  return labelId;
+}
+
+void FastText::getWordVector(Vector& vec, const std::string& word) const {
+  const std::vector<int32_t>& ngrams = dict_->getSubwords(word);
+  vec.zero();
+  for (int i = 0; i < ngrams.size(); i++) {
+    addInputVector(vec, ngrams[i]);
+  }
+  if (ngrams.size() > 0) {
+    vec.mul(1.0 / ngrams.size());
+  }
+}
+
 
 std::shared_ptr<Loss> FastText::createLoss(std::shared_ptr<Matrix>& output) {
   loss_name lossName = args_->loss;
@@ -117,6 +151,39 @@ void FastText::loadModel(std::istream& in) {
   buildModel();
 }
 
+void FastText::getSentenceVector(std::istream& in, fasttext::Vector& svec) {
+  svec.zero();
+  if (args_->model == model_name::sup) {
+    std::vector<int32_t> line, labels;
+    dict_->getLine(in, line, labels);
+    for (int32_t i = 0; i < line.size(); i++) {
+      addInputVector(svec, line[i]);
+    }
+    if (!line.empty()) {
+      svec.mul(1.0 / line.size());
+    }
+  } else {
+    Vector vec(args_->dim);
+    std::string sentence;
+    std::getline(in, sentence);
+    std::istringstream iss(sentence);
+    std::string word;
+    int32_t count = 0;
+    while (iss >> word) {
+      getWordVector(vec, word);
+      real norm = vec.norm();
+      if (norm > 0) {
+        vec.mul(1.0 / norm);
+        svec.addVector(vec);
+        count++;
+      }
+    }
+    if (count > 0) {
+      svec.mul(1.0 / count);
+    }
+  }
+}
+
 void FastText::predict(
     int32_t k,
     const std::vector<int32_t>& words,
@@ -160,6 +227,14 @@ std::vector<std::string> FastText::getLabels() const {
     labels.push_back(dict_->getLabel(i));
   }
   return labels;
+}
+
+int FastText::getDimension() const {
+  return args_->dim;
+}
+
+bool FastText::isQuant() const {
+  return quant_;
 }
 
 } // namespace fasttext

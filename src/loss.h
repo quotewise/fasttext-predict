@@ -57,11 +57,9 @@ class BinaryLogisticLoss : public Loss {
 class HierarchicalSoftmaxLoss : public BinaryLogisticLoss {
  protected:
   struct Node {
-    int32_t parent;
     int32_t left;
     int32_t right;
     int64_t count;
-    bool binary;
   };
 
   std::vector<Node> tree_;

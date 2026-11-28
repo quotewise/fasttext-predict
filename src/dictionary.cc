@@ -24,15 +24,6 @@ const std::string Dictionary::EOS = "</s>";
 const std::string Dictionary::BOW = "<";
 const std::string Dictionary::EOW = ">";
 
-Dictionary::Dictionary(std::shared_ptr<Args> args)
-    : args_(args),
-      word2int_(MAX_VOCAB_SIZE, -1),
-      size_(0),
-      nwords_(0),
-      nlabels_(0),
-      ntokens_(0),
-      pruneidx_size_(-1) {}
-
 Dictionary::Dictionary(std::shared_ptr<Args> args, std::istream& in)
     : args_(args),
       size_(0),
@@ -62,10 +53,6 @@ int32_t Dictionary::nwords() const {
 
 int32_t Dictionary::nlabels() const {
   return nlabels_;
-}
-
-int64_t Dictionary::ntokens() const {
-  return ntokens_;
 }
 
 const std::vector<int32_t>& Dictionary::getSubwords(int32_t i) const {

@@ -21,13 +21,7 @@ namespace fasttext {
 
 class ProductQuantizer {
  protected:
-  const int32_t nbits_ = 8;
-  const int32_t ksub_ = 1 << nbits_;
-  const int32_t max_points_per_cluster_ = 256;
-  const int32_t max_points_ = max_points_per_cluster_ * ksub_;
-  const int32_t seed_ = 1234;
-  const int32_t niter_ = 25;
-  const real eps_ = 1e-7;
+  static const int32_t ksub_ = 1 << 8; // centroids per sub-quantizer
 
   int32_t dim_;
   int32_t nsubq_;
@@ -36,13 +30,7 @@ class ProductQuantizer {
 
   std::vector<real> centroids_;
 
-  std::minstd_rand rng;
-
  public:
-  ProductQuantizer() {}
-  ProductQuantizer(int32_t, int32_t);
-
-  real* get_centroids(int32_t, uint8_t);
   const real* get_centroids(int32_t, uint8_t) const;
 
   real mulcode(const Vector&, const uint8_t*, int32_t, real) const;

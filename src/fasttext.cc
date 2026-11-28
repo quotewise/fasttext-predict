@@ -11,9 +11,8 @@
 #include "quantmatrix.h"
 
 #include <algorithm>
-#include <iomanip>
-#include <iostream>
-#include <numeric>
+#include <cmath>
+#include <fstream>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -24,8 +23,7 @@ namespace fasttext {
 constexpr int32_t FASTTEXT_VERSION = 12; /* Version 1b */
 constexpr int32_t FASTTEXT_FILEFORMAT_MAGIC_INT32 = 793712314;
 
-FastText::FastText()
-    : quant_(false), wordVectors_(nullptr), trainException_(nullptr) {}
+FastText::FastText() : quant_(false) {}
 
 void FastText::addInputVector(Vector& vec, int32_t ind) const {
   vec.addRow(*input_, ind);

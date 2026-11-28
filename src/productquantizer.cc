@@ -17,28 +17,7 @@
 
 namespace fasttext {
 
-ProductQuantizer::ProductQuantizer(int32_t dim, int32_t dsub)
-    : dim_(dim),
-      nsubq_(dim / dsub),
-      dsub_(dsub),
-      centroids_(dim * ksub_),
-      rng(seed_) {
-  lastdsub_ = dim_ % dsub;
-  if (lastdsub_ == 0) {
-    lastdsub_ = dsub_;
-  } else {
-    nsubq_++;
-  }
-}
-
 const real* ProductQuantizer::get_centroids(int32_t m, uint8_t i) const {
-  if (m == nsubq_ - 1) {
-    return &centroids_[m * ksub_ * dsub_ + i * lastdsub_];
-  }
-  return &centroids_[(m * ksub_ + i) * dsub_];
-}
-
-real* ProductQuantizer::get_centroids(int32_t m, uint8_t i) {
   if (m == nsubq_ - 1) {
     return &centroids_[m * ksub_ * dsub_ + i * lastdsub_];
   }

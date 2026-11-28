@@ -69,7 +69,7 @@ def test_threshold_filters():
     model = load("sup_softmax.bin")
     _, probs = model.predict("mixed goal bread code guitar", k=-1, threshold=0.2)
     assert all(p >= 0.2 for p in probs)
-    assert model.predict("goal", k=-1, threshold=1.5) == ((), [])
+    assert model.predict("goal", k=-1, threshold=1.5) == ((), ())
 
 
 @pytest.mark.parametrize("text", ["two\nlines", ["ok", "bad\nline"]])

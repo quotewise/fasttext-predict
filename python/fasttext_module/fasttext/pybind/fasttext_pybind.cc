@@ -6,16 +6,14 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#include <args.h>
 #include <fasttext.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <real.h>
 #include <vector.h>
-#include <cmath>
-#include <iterator>
 #include <sstream>
-#include <stdexcept>
+#include <string>
+#include <vector>
 
 using namespace pybind11::literals;
 namespace py = pybind11;
@@ -25,20 +23,7 @@ py::str castToPythonString(const std::string& s, const char* onUnicodeError) {
   if (!handle) {
     throw py::error_already_set();
   }
-
-  // py::str's constructor from a PyObject assumes the string has been encoded
-  // for python 2 and not encoded for python 3 :
-  // https://github.com/pybind/pybind11/blob/ccbe68b084806dece5863437a7dc93de20bd9b15/include/pybind11/pytypes.h#L930
-#if PY_MAJOR_VERSION < 3
-  PyObject* handle_encoded =
-      PyUnicode_AsEncodedString(handle, "utf-8", onUnicodeError);
-  Py_DECREF(handle);
-  handle = handle_encoded;
-#endif
-
-  py::str handle_str = py::str(handle);
-  Py_DECREF(handle);
-  return handle_str;
+  return py::reinterpret_steal<py::str>(handle);
 }
 
 std::vector<std::pair<fasttext::real, py::str>> castToPythonString(
@@ -56,6 +41,19 @@ std::vector<std::pair<fasttext::real, py::str>> castToPythonString(
 }
 
 PYBIND11_MODULE(fasttext_pybind, m) {
+  m.def("tokenize", [](const std::string& text) {
+    py::gil_scoped_release release;
+    std::vector<std::string> tokens;
+    std::stringstream ioss(text);
+    std::string token;
+    while (!ioss.eof()) {
+      while (fasttext::Dictionary::readWord(ioss, token)) {
+        tokens.push_back(token);
+      }
+    }
+    return tokens;
+  });
+
   py::class_<fasttext::FastText>(m, "fasttext")
       .def(py::init<>())
       .def(
@@ -142,20 +140,6 @@ PYBIND11_MODULE(fasttext_pybind, m) {
             }
             return std::pair<std::vector<py::str>, std::vector<int64_t>>(
                 labels_list, labels_freq);
-          })
-      .def(
-          "tokenize",
-          [](fasttext::FastText& m, const std::string text) {
-            py::gil_scoped_release release;
-            std::vector<std::string> text_split;
-            std::stringstream ioss(text);
-            std::string token;
-            while (!ioss.eof()) {
-              while (fasttext::Dictionary::readWord(ioss, token)) {
-                text_split.push_back(token);
-              }
-            }
-            return text_split;
           })
       .def(
           "getWordId",

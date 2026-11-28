@@ -21,7 +21,6 @@
 
 namespace fasttext {
 
-typedef int32_t id_type;
 enum class entry_type : int8_t { word = 0, label = 1 };
 
 struct entry {
@@ -33,9 +32,6 @@ struct entry {
 
 class Dictionary {
  protected:
-  static const int32_t MAX_VOCAB_SIZE = 30000000;
-  static const int32_t MAX_LINE_SIZE = 1024;
-
   int32_t find(const std::string&) const;
   int32_t find(const std::string&, uint32_t h) const;
   void initNgrams();
@@ -64,11 +60,9 @@ class Dictionary {
   static const std::string BOW;
   static const std::string EOW;
 
-  explicit Dictionary(std::shared_ptr<Args>);
   explicit Dictionary(std::shared_ptr<Args>, std::istream&);
   int32_t nwords() const;
   int32_t nlabels() const;
-  int64_t ntokens() const;
   int32_t getId(const std::string&) const;
   int32_t getId(const std::string&, uint32_t h) const;
   entry_type getType(int32_t) const;
@@ -84,7 +78,6 @@ class Dictionary {
   std::vector<int64_t> getCounts(entry_type) const;
   int32_t getLine(std::istream&, std::vector<int32_t>&, std::vector<int32_t>&)
       const;
-  void threshold(int64_t, int64_t);
   bool isPruned() const {
     return pruneidx_size_ >= 0;
   }

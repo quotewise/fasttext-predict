@@ -23,9 +23,6 @@ DenseMatrix::DenseMatrix(int64_t m, int64_t n) : Matrix(m, n), data_(m * n) {}
 DenseMatrix::DenseMatrix(DenseMatrix&& other) noexcept
     : Matrix(other.m_, other.n_), data_(std::move(other.data_)) {}
 
-DenseMatrix::DenseMatrix(int64_t m, int64_t n, real* dataPtr)
-    : Matrix(m, n), data_(dataPtr, dataPtr + (m * n)) {}
-
 real DenseMatrix::dotRow(const Vector& vec, int64_t i) const {
   assert(i >= 0);
   assert(i < m_);

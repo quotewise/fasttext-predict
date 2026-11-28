@@ -1,7 +1,7 @@
 [project]
 name = "fasttext-predict-v2"
 version = "1.1.0"
-description = "fasttext with wheels and no external dependency, but only the predict method (<1MB)"
+description = "fasttext inference (predict, labels, word and sentence vectors) with no numpy or other runtime dependency"
 readme = "README.rst"
 license = "MIT"
 authors = [{ name = "snapAddy GmbH", email = "info@snapaddy.com" }]
@@ -24,7 +24,13 @@ classifiers = [
 requires-python = ">=3.11"
 
 [dependency-groups]
-dev = ["pytest"]
+dev = ["pytest", "mypy"]
+
+[tool.mypy]
+files = ["python/fasttext_module/fasttext"]
+# Finds fasttext_pybind.pyi, the extension's signatures.
+mypy_path = "python/fasttext_module"
+strict = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

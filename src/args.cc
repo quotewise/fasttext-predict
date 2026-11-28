@@ -9,22 +9,15 @@
 #include "args.h"
 #include "utils.h"
 
-#include <stdlib.h>
-
-#include <iostream>
-#include <stdexcept>
 #include <string>
-#include <unordered_map>
 
 namespace fasttext {
 
 Args::Args() {
-  lr = 0.05;
   dim = 100;
   ws = 5;
   epoch = 5;
   minCount = 5;
-  minCountLabel = 0;
   neg = 5;
   wordNgrams = 1;
   loss = loss_name::ns;
@@ -32,20 +25,10 @@ Args::Args() {
   bucket = 2000000;
   minn = 3;
   maxn = 6;
-  thread = 12;
   lrUpdateRate = 100;
   t = 1e-4;
   label = "__label__";
-  verbose = 2;
-  pretrainedVectors = "";
-  saveOutput = false;
-  seed = 0;
-
   qout = false;
-  retrain = false;
-  qnorm = false;
-  cutoff = 0;
-  dsub = 2;
 }
 
 void Args::load(std::istream& in) {

@@ -4,10 +4,8 @@
 # This source code is licensed under the MIT license found in the
 # LICENSE file in the root directory of this source tree.
 
-from __future__ import absolute_import
-from __future__ import division
-from __future__ import print_function
-from __future__ import unicode_literals
+import os
+from typing import Literal, overload
 
 import fasttext_pybind as fasttext
 
@@ -15,77 +13,105 @@ EOS = "</s>"
 BOW = "<"
 EOW = ">"
 
+UnicodeErrors = str  # a codecs error handler name: "strict", "replace", "ignore", ...
 
-class _FastText(object):
+
+def _one_line(text: str) -> str:
+    if "\n" in text:
+        raise ValueError("predict processes one line at a time (remove '\\n')")
+    return text + "\n"
+
+
+class _FastText:
     """
-    This class defines the API to inspect models and should not be used to
-    create objects. It will be returned by functions such as load_model or
-    train.
+    A loaded model, returned by load_model(). Do not construct it directly.
 
-    In general this API assumes to be given only unicode for Python2 and the
-    Python3 equvalent called str for any string-like arguments. All unicode
-    strings are then encoded as UTF-8 and fed to the fastText C++ API.
+    Strings are passed to fastText as UTF-8. Labels and words read back from
+    the model are decoded with the on_unicode_error handler (as in
+    bytes.decode), since a model can contain bytes that are not valid UTF-8.
     """
 
-    def __init__(self, model_path=None, args=None):
+    def __init__(self, model_path: str | None = None, args: None = None) -> None:
         self.f = fasttext.fasttext()
         if model_path is not None:
             self.f.loadModel(model_path)
-        self._words = None
-        self._labels = None
+        self._words: list[str] | None = None
+        self._labels: list[str] | None = None
         if args is not None:
-            raise RuntimeError('args argument is not supported')
+            raise RuntimeError("args argument is not supported")
 
-    def is_quantized(self):
+    def is_quantized(self) -> bool:
         return self.f.isQuant()
 
-    def get_dimension(self):
+    def get_dimension(self) -> int:
         """Get the dimension (size) of a lookup vector (hidden layer)."""
         return self.f.getDimension()
 
-    def get_word_vector(self, word):
+    def get_word_vector(self, word: str) -> list[float]:
         """Get the vector representation of word, as a list of floats."""
         return self.f.getWordVector(word)
 
-    def get_sentence_vector(self, text):
+    def get_sentence_vector(self, text: str) -> list[float]:
         """
         Given a string, get a single vector represenation (a list of floats).
         This function assumes to be given a single line of text. We split
         words on whitespace (space, newline, tab, vertical tab) and the
         control characters carriage return, formfeed and the null character.
         """
-        if text.find('\n') != -1:
-            raise ValueError(
-                "predict processes one line at a time (remove \'\\n\')"
-            )
-        text += "\n"
-        return self.f.getSentenceVector(text)
+        return self.f.getSentenceVector(_one_line(text))
 
-    def get_word_id(self, word):
+    def get_word_id(self, word: str) -> int:
         """
         Given a word, get the word id within the dictionary.
         Returns -1 if word is not in the dictionary.
         """
         return self.f.getWordId(word)
 
-    def get_label_id(self, label):
+    def get_label_id(self, label: str) -> int:
         """
         Given a label, get the label id within the dictionary.
         Returns -1 if label is not in the dictionary.
         """
         return self.f.getLabelId(label)
 
-    def predict(self, text, k=1, threshold=0.0, on_unicode_error='strict'):
+    @overload
+    def predict(
+        self,
+        text: str,
+        k: int = 1,
+        threshold: float = 0.0,
+        on_unicode_error: UnicodeErrors = "strict",
+    ) -> tuple[tuple[str, ...], tuple[float, ...]]: ...
+
+    @overload
+    def predict(
+        self,
+        text: list[str],
+        k: int = 1,
+        threshold: float = 0.0,
+        on_unicode_error: UnicodeErrors = "strict",
+    ) -> tuple[list[list[str]], list[list[float]]]: ...
+
+    def predict(
+        self,
+        text: str | list[str],
+        k: int = 1,
+        threshold: float = 0.0,
+        on_unicode_error: UnicodeErrors = "strict",
+    ) -> (
+        tuple[tuple[str, ...], tuple[float, ...]]
+        | tuple[list[list[str]], list[list[float]]]
+    ):
         """
         Given a string, get a list of labels and a list of
         corresponding probabilities. k controls the number
         of returned labels. A choice of 5, will return the 5
-        most probable labels. By default this returns only
-        the most likely label and probability. threshold filters
-        the returned labels by a threshold on probability. A
-        choice of 0.5 will return labels with at least 0.5
-        probability. k and threshold will be applied together to
-        determine the returned labels.
+        most probable labels; -1 returns every label. By default
+        this returns only the most likely label and probability.
+        threshold filters the returned labels by a threshold on
+        probability. A choice of 0.5 will return labels with at
+        least 0.5 probability. k and threshold will be applied
+        together to determine the returned labels.
 
         This function assumes to be given
         a single line of text. We split words on whitespace (space,
@@ -97,30 +123,27 @@ class _FastText(object):
         If given a list of strings, it will return a list of results as usually
         received for a single line of text.
         """
+        if isinstance(text, list):
+            lines = [_one_line(entry) for entry in text]
+            return self.f.multilinePredict(lines, k, threshold, on_unicode_error)
+        predictions = self.f.predict(_one_line(text), k, threshold, on_unicode_error)
+        probs = tuple(prob for prob, _ in predictions)
+        labels = tuple(label for _, label in predictions)
+        return labels, probs
 
-        def check(entry):
-            if entry.find('\n') != -1:
-                raise ValueError(
-                    "predict processes one line at a time (remove \'\\n\')"
-                )
-            entry += "\n"
-            return entry
+    @overload
+    def get_words(
+        self, include_freq: Literal[False] = False, on_unicode_error: UnicodeErrors = "strict"
+    ) -> list[str]: ...
 
-        if type(text) == list:
-            text = [check(entry) for entry in text]
-            all_labels, all_probs = self.f.multilinePredict(
-                text, k, threshold, on_unicode_error)
+    @overload
+    def get_words(
+        self, include_freq: Literal[True], on_unicode_error: UnicodeErrors = "strict"
+    ) -> tuple[list[str], list[int]]: ...
 
-            return all_labels, all_probs
-        text = check(text)
-        predictions = self.f.predict(text, k, threshold, on_unicode_error)
-        if predictions:
-            probs, labels = zip(*predictions)
-        else:
-            probs, labels = ([], ())
-        return (labels, probs)
-
-    def get_words(self, include_freq=False, on_unicode_error='strict'):
+    def get_words(
+        self, include_freq: bool = False, on_unicode_error: UnicodeErrors = "strict"
+    ) -> list[str] | tuple[list[str], list[int]]:
         """
         Get the entire list of words of the dictionary optionally
         including the frequency of the individual words. This
@@ -129,7 +152,19 @@ class _FastText(object):
         pair = self.f.getVocab(on_unicode_error)
         return pair if include_freq else pair[0]
 
-    def get_labels(self, include_freq=False, on_unicode_error='strict'):
+    @overload
+    def get_labels(
+        self, include_freq: Literal[False] = False, on_unicode_error: UnicodeErrors = "strict"
+    ) -> list[str]: ...
+
+    @overload
+    def get_labels(
+        self, include_freq: Literal[True], on_unicode_error: UnicodeErrors = "strict"
+    ) -> tuple[list[str], list[int]]: ...
+
+    def get_labels(
+        self, include_freq: bool = False, on_unicode_error: UnicodeErrors = "strict"
+    ) -> list[str] | tuple[list[str], list[int]]:
         """
         Get the entire list of labels of the dictionary optionally
         including the frequency of the individual labels. Unsupervised
@@ -140,34 +175,38 @@ class _FastText(object):
         pair = self.f.getLabels(on_unicode_error)
         # upstream checks args.model; only unsupervised models have no labels
         if not pair[0]:
-            return self.get_words(include_freq, on_unicode_error)
+            if include_freq:
+                return self.get_words(True, on_unicode_error)
+            return self.get_words(False, on_unicode_error)
         return pair if include_freq else pair[0]
 
     @property
-    def words(self):
+    def words(self) -> list[str]:
         if self._words is None:
             self._words = self.get_words()
         return self._words
 
     @property
-    def labels(self):
+    def labels(self) -> list[str]:
         if self._labels is None:
             self._labels = self.get_labels()
         return self._labels
 
-    def __getitem__(self, word):
+    def __getitem__(self, word: str) -> list[float]:
         return self.get_word_vector(word)
 
-    def __contains__(self, word):
+    def __contains__(self, word: object) -> bool:
+        if not isinstance(word, str):
+            return False
         # Ids below nwords are words; labels follow them in the dictionary.
         return 0 <= self.f.getWordId(word) < self.f.getNWords()
 
 
-def tokenize(text):
+def tokenize(text: str) -> list[str]:
     """Given a string of text, tokenize it and return a list of tokens"""
-    f = fasttext.fasttext()
-    return f.tokenize(text)
+    return fasttext.tokenize(text)
 
-def load_model(path):
+
+def load_model(path: str | os.PathLike[str]) -> _FastText:
     """Load a model given a filepath and return a model object."""
-    return _FastText(model_path=path)
+    return _FastText(model_path=os.fspath(path))

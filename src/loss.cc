@@ -107,11 +107,9 @@ HierarchicalSoftmaxLoss::HierarchicalSoftmaxLoss(
 void HierarchicalSoftmaxLoss::buildTree(const std::vector<int64_t>& counts) {
   tree_.resize(2 * osz_ - 1);
   for (int32_t i = 0; i < 2 * osz_ - 1; i++) {
-    tree_[i].parent = -1;
     tree_[i].left = -1;
     tree_[i].right = -1;
     tree_[i].count = 1e15;
-    tree_[i].binary = false;
   }
   for (int32_t i = 0; i < osz_; i++) {
     tree_[i].count = counts[i];
@@ -130,9 +128,6 @@ void HierarchicalSoftmaxLoss::buildTree(const std::vector<int64_t>& counts) {
     tree_[i].left = mini[0];
     tree_[i].right = mini[1];
     tree_[i].count = tree_[mini[0]].count + tree_[mini[1]].count;
-    tree_[mini[0]].parent = i;
-    tree_[mini[1]].parent = i;
-    tree_[mini[1]].binary = true;
   }
 }
 

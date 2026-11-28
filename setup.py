@@ -16,7 +16,6 @@ from setuptools import setup
 
 ParallelCompile().install()
 
-__version__ = '0.9.2.4'
 FASTTEXT_SRC = "src"
 
 WIN = sys.platform.startswith("win32") and "mingw" not in sysconfig.get_platform()
@@ -28,12 +27,7 @@ fasttext_src_cc = list(
     map(lambda x: str(os.path.join(FASTTEXT_SRC, x)), fasttext_src_cc)
 )
 
-extra_compile_args = []
-if WIN:
-    extra_compile_args.append('/DVERSION_INFO=\\"%s\\"' % __version__)
-else:
-    extra_compile_args.append('-DVERSION_INFO="%s"' % __version__)
-    extra_compile_args.extend(["-O3", "-flto"])
+extra_compile_args = [] if WIN else ["-O3", "-flto"]
 
 setup(
     packages=[
@@ -42,6 +36,7 @@ setup(
     package_dir={
         '': 'python/fasttext_module'
     },
+    package_data={'fasttext': ['py.typed']},
     zip_safe=False,
     ext_modules=[
         Pybind11Extension(

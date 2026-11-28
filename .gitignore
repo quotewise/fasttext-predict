@@ -1,11 +1,12 @@
 .*.swp
 *.o
 *.bin
+!tests/fixtures/*.bin
 *.vec
 *.bc
 .DS_Store
 data
-fasttext
+/fasttext
 result
 website/node_modules/
 package-lock.json

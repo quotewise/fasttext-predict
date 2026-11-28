@@ -47,6 +47,8 @@ class Vector {
   }
   void zero();
   void mul(real);
+  real norm() const;
+  void addVector(const Vector& source);
   void addRow(const Matrix&, int64_t);
   void addRow(const Matrix&, int64_t, real);
   void mul(const Matrix&, const Vector&);

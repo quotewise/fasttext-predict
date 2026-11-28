@@ -87,15 +87,6 @@ const std::vector<int32_t> Dictionary::getSubwords(
   return ngrams;
 }
 
-bool Dictionary::discard(int32_t id, real rand) const {
-  assert(id >= 0);
-  assert(id < nwords_);
-  if (args_->model == model_name::sup) {
-    return false;
-  }
-  return rand > pdiscard_[id];
-}
-
 int32_t Dictionary::getId(const std::string& w, uint32_t h) const {
   int32_t id = find(w, h);
   return word2int_[id];
@@ -141,24 +132,20 @@ uint32_t Dictionary::hash(const std::string& str) const {
 
 void Dictionary::computeSubwords(
     const std::string& word,
-    std::vector<int32_t>& ngrams,
-    std::vector<std::string>* substrings) const {
+    std::vector<int32_t>& ngrams) const {
+  // Same n-grams and hashes as hash(ngram) per n-gram, but the hash is
+  // extended byte by byte instead of rebuilding a string for every n-gram.
   for (size_t i = 0; i < word.size(); i++) {
-    std::string ngram;
     if ((word[i] & 0xC0) == 0x80) {
       continue;
     }
-    for (size_t j = i, n = 1; j < word.size() && n <= args_->maxn; n++) {
-      ngram.push_back(word[j++]);
-      while (j < word.size() && (word[j] & 0xC0) == 0x80) {
-        ngram.push_back(word[j++]);
-      }
-      if (n >= args_->minn && !(n == 1 && (i == 0 || j == word.size()))) {
-        int32_t h = hash(ngram) % args_->bucket;
-        pushHash(ngrams, h);
-        if (substrings) {
-          substrings->push_back(ngram);
-        }
+    uint32_t h = 2166136261;
+    for (size_t j = i, n = 1; j < word.size() && n <= size_t(args_->maxn); n++) {
+      do {
+        h = (h ^ uint32_t(int8_t(word[j++]))) * 16777619;
+      } while (j < word.size() && (word[j] & 0xC0) == 0x80);
+      if (n >= size_t(args_->minn) && !(n == 1 && (i == 0 || j == word.size()))) {
+        pushHash(ngrams, h % args_->bucket);
       }
     }
   }
@@ -199,14 +186,6 @@ bool Dictionary::readWord(std::istream& in, std::string& word) {
   // trigger eofbit
   in.get();
   return !word.empty();
-}
-
-void Dictionary::initTableDiscard() {
-  pdiscard_.resize(size_);
-  for (size_t i = 0; i < size_; i++) {
-    real f = real(words_[i].count) / real(ntokens_);
-    pdiscard_[i] = std::sqrt(args_->t / f) + args_->t / f;
-  }
 }
 
 std::vector<int64_t> Dictionary::getCounts(entry_type type) const {
@@ -260,34 +239,6 @@ void Dictionary::reset(std::istream& in) const {
 int32_t Dictionary::getLine(
     std::istream& in,
     std::vector<int32_t>& words,
-    std::minstd_rand& rng) const {
-  std::uniform_real_distribution<> uniform(0, 1);
-  std::string token;
-  int32_t ntokens = 0;
-
-  reset(in);
-  words.clear();
-  while (readWord(in, token)) {
-    int32_t h = find(token);
-    int32_t wid = word2int_[h];
-    if (wid < 0) {
-      continue;
-    }
-
-    ntokens++;
-    if (getType(wid) == entry_type::word && !discard(wid, uniform(rng))) {
-      words.push_back(wid);
-    }
-    if (ntokens > MAX_LINE_SIZE || token == EOS) {
-      break;
-    }
-  }
-  return ntokens;
-}
-
-int32_t Dictionary::getLine(
-    std::istream& in,
-    std::vector<int32_t>& words,
     std::vector<int32_t>& labels) const {
   std::vector<int32_t> word_hashes;
   std::string token;
@@ -321,11 +272,11 @@ void Dictionary::pushHash(std::vector<int32_t>& hashes, int32_t id) const {
     return;
   }
   if (pruneidx_size_ > 0) {
-    if (pruneidx_.count(id)) {
-      id = pruneidx_.at(id);
-    } else {
+    const auto it = pruneidx_.find(id);
+    if (it == pruneidx_.end()) {
       return;
     }
+    id = it->second;
   }
   hashes.push_back(nwords_ + id);
 }
@@ -387,7 +338,6 @@ void Dictionary::load(std::istream& in) {
     }
     pruneidx_[first] = second;
   }
-  initTableDiscard();
   initNgrams();
 
   int32_t word2intsize = std::ceil(size_ / 0.7);

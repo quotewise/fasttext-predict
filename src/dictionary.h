@@ -38,7 +38,6 @@ class Dictionary {
 
   int32_t find(const std::string&) const;
   int32_t find(const std::string&, uint32_t h) const;
-  void initTableDiscard();
   void initNgrams();
   void reset(std::istream&) const;
   void pushHash(std::vector<int32_t>&, int32_t) const;
@@ -48,7 +47,6 @@ class Dictionary {
   std::vector<int32_t> word2int_;
   std::vector<entry> words_;
 
-  std::vector<real> pdiscard_;
   int32_t size_;
   int32_t nwords_;
   int32_t nlabels_;
@@ -75,22 +73,16 @@ class Dictionary {
   int32_t getId(const std::string&, uint32_t h) const;
   entry_type getType(int32_t) const;
   entry_type getType(const std::string&) const;
-  bool discard(int32_t, real) const;
   std::string getWord(int32_t) const;
   const std::vector<int32_t>& getSubwords(int32_t) const;
   const std::vector<int32_t> getSubwords(const std::string&) const;
-  void computeSubwords(
-      const std::string&,
-      std::vector<int32_t>&,
-      std::vector<std::string>* substrings = nullptr) const;
+  void computeSubwords(const std::string&, std::vector<int32_t>&) const;
   uint32_t hash(const std::string& str) const;
   static bool readWord(std::istream&, std::string&);
   std::string getLabel(int32_t) const;
   void load(std::istream&);
   std::vector<int64_t> getCounts(entry_type) const;
   int32_t getLine(std::istream&, std::vector<int32_t>&, std::vector<int32_t>&)
-      const;
-  int32_t getLine(std::istream&, std::vector<int32_t>&, std::minstd_rand&)
       const;
   void threshold(int64_t, int64_t);
   bool isPruned() const {

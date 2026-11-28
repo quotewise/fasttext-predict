@@ -34,9 +34,6 @@ real DenseMatrix::dotRow(const Vector& vec, int64_t i) const {
   for (int64_t j = 0; j < n_; j++) {
     d += at(i, j) * vec[j];
   }
-  if (std::isnan(d)) {
-    throw EncounteredNaNError();
-  }
   return d;
 }
 

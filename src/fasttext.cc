@@ -65,13 +65,14 @@ std::shared_ptr<Loss> FastText::createLoss(std::shared_ptr<Matrix>& output) {
     case loss_name::hs:
       return std::make_shared<HierarchicalSoftmaxLoss>(
           output, getTargetCounts());
-    case loss_name::ns:
-      return std::make_shared<NegativeSamplingLoss>(
-          output, args_->neg, getTargetCounts());
     case loss_name::softmax:
       return std::make_shared<SoftmaxLoss>(output);
+    case loss_name::ns:
     case loss_name::ova:
-      return std::make_shared<OneVsAllLoss>(output);
+      // Negative sampling and one-vs-all differ only in training; both
+      // predict with independent sigmoids. Skipping NegativeSamplingLoss
+      // skips its 10M-entry sampling table (~107 MB peak at load).
+      return std::make_shared<BinaryLogisticLoss>(output);
     default:
       throw std::runtime_error("Unknown loss");
   }
@@ -112,8 +113,7 @@ std::vector<int64_t> FastText::getTargetCounts() const {
 
 void FastText::buildModel() {
   auto loss = createLoss(output_);
-  bool normalizeGradient = (args_->model == model_name::sup);
-  model_ = std::make_shared<Model>(input_, output_, loss, normalizeGradient);
+  model_ = std::make_shared<Model>(input_, output_, loss);
 }
 
 void FastText::loadModel(std::istream& in) {
@@ -211,7 +211,7 @@ void FastText::predict(
   if (words.empty()) {
     return;
   }
-  Model::State state(args_->dim, dict_->nlabels(), 0);
+  Model::State state(args_->dim, dict_->nlabels());
   if (args_->model != model_name::sup) {
     throw std::invalid_argument("Model needs to be supervised for prediction!");
   }

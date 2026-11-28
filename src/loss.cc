@@ -15,7 +15,6 @@ namespace fasttext {
 
 constexpr int64_t SIGMOID_TABLE_SIZE = 512;
 constexpr int64_t MAX_SIGMOID = 8;
-constexpr int64_t LOG_TABLE_SIZE = 512;
 
 bool comparePairs(
     const std::pair<real, int32_t>& l,
@@ -33,20 +32,6 @@ Loss::Loss(std::shared_ptr<Matrix>& wo) : wo_(wo) {
     real x = real(i * 2 * MAX_SIGMOID) / SIGMOID_TABLE_SIZE - MAX_SIGMOID;
     t_sigmoid_.push_back(1.0 / (1.0 + std::exp(-x)));
   }
-
-  t_log_.reserve(LOG_TABLE_SIZE + 1);
-  for (int i = 0; i < LOG_TABLE_SIZE + 1; i++) {
-    real x = (real(i) + 1e-5) / LOG_TABLE_SIZE;
-    t_log_.push_back(std::log(x));
-  }
-}
-
-real Loss::log(real x) const {
-  if (x > 1.0) {
-    return 0.0;
-  }
-  int64_t i = int64_t(x * LOG_TABLE_SIZE);
-  return t_log_[i];
 }
 
 real Loss::sigmoid(real x) const {
@@ -104,34 +89,10 @@ void BinaryLogisticLoss::computeOutput(Model::State& state) const {
   }
 }
 
-OneVsAllLoss::OneVsAllLoss(std::shared_ptr<Matrix>& wo)
-    : BinaryLogisticLoss(wo) {}
-
-NegativeSamplingLoss::NegativeSamplingLoss(
-    std::shared_ptr<Matrix>& wo,
-    int neg,
-    const std::vector<int64_t>& targetCounts)
-    : BinaryLogisticLoss(wo), neg_(neg), negatives_(), uniform_() {
-  real z = 0.0;
-  for (size_t i = 0; i < targetCounts.size(); i++) {
-    z += pow(targetCounts[i], 0.5);
-  }
-  for (size_t i = 0; i < targetCounts.size(); i++) {
-    real c = pow(targetCounts[i], 0.5);
-    for (size_t j = 0; j < c * NegativeSamplingLoss::NEGATIVE_TABLE_SIZE / z;
-         j++) {
-      negatives_.push_back(i);
-    }
-  }
-  uniform_ = std::uniform_int_distribution<size_t>(0, negatives_.size() - 1);
-}
-
 HierarchicalSoftmaxLoss::HierarchicalSoftmaxLoss(
     std::shared_ptr<Matrix>& wo,
     const std::vector<int64_t>& targetCounts)
     : BinaryLogisticLoss(wo),
-      paths_(),
-      codes_(),
       tree_(),
       osz_(targetCounts.size()) {
   buildTree(targetCounts);
@@ -166,18 +127,6 @@ void HierarchicalSoftmaxLoss::buildTree(const std::vector<int64_t>& counts) {
     tree_[mini[0]].parent = i;
     tree_[mini[1]].parent = i;
     tree_[mini[1]].binary = true;
-  }
-  for (int32_t i = 0; i < osz_; i++) {
-    std::vector<int32_t> path;
-    std::vector<bool> code;
-    int32_t j = i;
-    while (tree_[j].parent != -1) {
-      path.push_back(tree_[j].parent - osz_);
-      code.push_back(tree_[j].binary);
-      j = tree_[j].parent;
-    }
-    paths_.push_back(path);
-    codes_.push_back(code);
   }
 }
 

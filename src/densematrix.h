@@ -62,10 +62,5 @@ class DenseMatrix : public Matrix {
   void addRowToVector(Vector& x, int32_t i) const override;
   void addRowToVector(Vector& x, int32_t i, real a) const override;
   void load(std::istream&) override;
-
-  class EncounteredNaNError : public std::runtime_error {
-   public:
-    EncounteredNaNError() : std::runtime_error("Encountered NaN.") {}
-  };
 };
 } // namespace fasttext

@@ -159,7 +159,8 @@ class _FastText(object):
         return self.get_word_vector(word)
 
     def __contains__(self, word):
-        return word in self.words
+        # Ids below nwords are words; labels follow them in the dictionary.
+        return 0 <= self.f.getWordId(word) < self.f.getNWords()
 
 
 def tokenize(text):

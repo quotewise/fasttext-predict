@@ -70,10 +70,12 @@ PYBIND11_MODULE(fasttext_pybind, m) {
              int32_t k,
              fasttext::real threshold,
              const char* onUnicodeError) {
-            std::stringstream ioss(text);
             std::vector<std::pair<fasttext::real, std::string>> predictions;
-            m.predictLine(ioss, predictions, k, threshold);
-
+            {
+              py::gil_scoped_release release;
+              std::stringstream ioss(text);
+              m.predictLine(ioss, predictions, k, threshold);
+            }
             return castToPythonString(predictions, onUnicodeError);
           })
       .def(
@@ -85,13 +87,20 @@ PYBIND11_MODULE(fasttext_pybind, m) {
              int32_t k,
              fasttext::real threshold,
              const char* onUnicodeError) {
+            std::vector<std::vector<std::pair<fasttext::real, std::string>>>
+                all(lines.size());
+            {
+              py::gil_scoped_release release;
+              for (size_t i = 0; i < lines.size(); i++) {
+                std::stringstream ioss(lines[i]);
+                m.predictLine(ioss, all[i], k, threshold);
+              }
+            }
             std::vector<std::vector<py::str>> allLabels;
             std::vector<std::vector<fasttext::real>> allProbabilities;
-            std::vector<std::pair<fasttext::real, std::string>> predictions;
-
-            for (const std::string& text : lines) {
-              std::stringstream ioss(text);
-              m.predictLine(ioss, predictions, k, threshold);
+            allLabels.reserve(all.size());
+            allProbabilities.reserve(all.size());
+            for (const auto& predictions : all) {
               std::vector<fasttext::real> probabilities;
               std::vector<py::str> labels;
 
@@ -137,6 +146,7 @@ PYBIND11_MODULE(fasttext_pybind, m) {
       .def(
           "tokenize",
           [](fasttext::FastText& m, const std::string text) {
+            py::gil_scoped_release release;
             std::vector<std::string> text_split;
             std::stringstream ioss(text);
             std::string token;
@@ -161,6 +171,7 @@ PYBIND11_MODULE(fasttext_pybind, m) {
       .def(
           "getWordVector",
           [](fasttext::FastText& m, const std::string word) {
+            py::gil_scoped_release release;
             fasttext::Vector vec(m.getDimension());
             m.getWordVector(vec, word);
             return std::vector<fasttext::real>(
@@ -169,12 +180,16 @@ PYBIND11_MODULE(fasttext_pybind, m) {
       .def(
           "getSentenceVector",
           [](fasttext::FastText& m, const std::string text) {
+            py::gil_scoped_release release;
             fasttext::Vector vec(m.getDimension());
             std::stringstream ioss(text);
             m.getSentenceVector(ioss, vec);
             return std::vector<fasttext::real>(
                 vec.data(), vec.data() + vec.size());
           })
+      .def(
+          "getNWords",
+          [](fasttext::FastText& m) { return m.getDictionary()->nwords(); })
       .def("getDimension", [](fasttext::FastText& m) { return m.getDimension(); })
       .def("isQuant", [](fasttext::FastText& m) { return m.isQuant(); });
 }

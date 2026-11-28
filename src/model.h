@@ -27,31 +27,22 @@ class Model {
   std::shared_ptr<Matrix> wi_;
   std::shared_ptr<Matrix> wo_;
   std::shared_ptr<Loss> loss_;
-  bool normalizeGradient_;
 
  public:
   Model(
       std::shared_ptr<Matrix> wi,
       std::shared_ptr<Matrix> wo,
-      std::shared_ptr<Loss> loss,
-      bool normalizeGradient);
+      std::shared_ptr<Loss> loss);
   Model(const Model& model) = delete;
   Model(Model&& model) = delete;
   Model& operator=(const Model& other) = delete;
   Model& operator=(Model&& other) = delete;
 
-  class State {
-   private:
-    real lossValue_;
-    int64_t nexamples_;
-
-   public:
+  struct State {
     Vector hidden;
     Vector output;
-    Vector grad;
-    std::minstd_rand rng;
 
-    State(int32_t hiddenSize, int32_t outputSize, int32_t seed);
+    State(int32_t hiddenSize, int32_t outputSize);
   };
 
   void predict(

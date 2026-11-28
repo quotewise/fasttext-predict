@@ -86,6 +86,7 @@ PYBIND11_MODULE(fasttext_pybind, m) {
              fasttext::real threshold,
              const char* onUnicodeError) {
             std::vector<std::vector<py::str>> allLabels;
+            std::vector<std::vector<fasttext::real>> allProbabilities;
             std::vector<std::pair<fasttext::real, std::string>> predictions;
 
             for (const std::string& text : lines) {
@@ -100,8 +101,18 @@ PYBIND11_MODULE(fasttext_pybind, m) {
                     castToPythonString(prediction.second, onUnicodeError));
               }
               allLabels.push_back(labels);
+              allProbabilities.push_back(probabilities);
             }
 
-            return allLabels;
+            return std::make_pair(allLabels, allProbabilities);
+          })
+      .def(
+          "getLabels",
+          [](fasttext::FastText& m, const char* onUnicodeError) {
+            std::vector<py::str> labels;
+            for (const auto& label : m.getLabels()) {
+              labels.push_back(castToPythonString(label, onUnicodeError));
+            }
+            return labels;
           });
 }

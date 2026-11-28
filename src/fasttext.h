@@ -61,5 +61,7 @@ class FastText {
       std::vector<std::pair<real, std::string>>& predictions,
       int32_t k,
       real threshold) const;
+
+  std::vector<std::string> getLabels() const;
 };
 } // namespace fasttext

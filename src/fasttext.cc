@@ -154,4 +154,12 @@ bool FastText::predictLine(
   return true;
 }
 
+std::vector<std::string> FastText::getLabels() const {
+  std::vector<std::string> labels;
+  for (int32_t i = 0; i < dict_->nlabels(); i++) {
+    labels.push_back(dict_->getLabel(i));
+  }
+  return labels;
+}
+
 } // namespace fasttext

@@ -76,6 +76,10 @@ class _FastText(object):
                 probs, labels = ([], ())
             return (labels, probs)
 
+    def get_labels(self, on_unicode_error='strict'):
+        """Get the model's labels, most frequent first."""
+        return self.f.getLabels(on_unicode_error)
+
 
 def load_model(path):
     """Load a model given a filepath and return a model object."""

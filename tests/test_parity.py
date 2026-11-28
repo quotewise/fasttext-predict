@@ -42,23 +42,33 @@ def test_sentence_vectors(any_model):
         assert model.get_sentence_vector(text) == pytest.approx(expected, **VEC_TOL), text
 
 
-def expected_prob(official):
-    return official
+# Official predict() returns exp(sum of log(p + 1e-5)); this package returns
+# the exact probability. With softmax/ova/ns that is official - 1e-5. With
+# hierarchical softmax it is a product over the tree path of (p_i + 1e-5),
+# so the gap is at most depth * 1e-5, and official drops labels below 1e-5.
+HIERARCHICAL = {"sup_hs.bin"}
 
 
 @pytest.mark.parametrize("case", sorted(PREDICT_CASES))
 def test_predict(sup_model, case):
-    _, model, golden = sup_model
+    name, model, golden = sup_model
     k, threshold = PREDICT_CASES[case]
     for text, cases in golden["predict"].items():
         labels, probs = model.predict(
             text, k=k, threshold=threshold, on_unicode_error="replace"
         )
-        expected = cases[case]
-        assert list(labels) == [label for label, _ in expected], text
-        assert list(probs) == pytest.approx(
-            [expected_prob(p) for _, p in expected], **VEC_TOL
-        ), text
+        want_labels = [label for label, _ in cases[case]]
+        want_probs = [p for _, p in cases[case]]
+        if name in HIERARCHICAL:
+            # Below ~1e-4 official values are offset noise (ties at 1.00001e-5,
+            # or dropped), so only meaningful labels keep their order.
+            n = sum(p > 1e-4 for p in want_probs)
+            assert list(labels[:n]) == want_labels[:n], text
+            assert list(probs[:n]) == pytest.approx(want_probs[:n], abs=5e-5), text
+            assert all(p < 1e-4 for p in probs[n:]), text
+        else:
+            assert list(labels) == want_labels, text
+            assert list(probs) == pytest.approx([p - 1e-5 for p in want_probs], abs=1e-6), text
 
 
 def test_tokenize():

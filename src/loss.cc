@@ -9,7 +9,9 @@
 #include "loss.h"
 #include "utils.h"
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace fasttext {
 
@@ -22,8 +24,12 @@ bool comparePairs(
   return l.first > r.first;
 }
 
+// Upstream used log(x + 1e-5), which inflated every probability by 1e-5
+// (confident predictions came back as 1.00001) and, on hierarchical softmax,
+// pruned labels below 1e-5 even at threshold 0. Floor at the smallest normal
+// float instead, only to keep log(0) finite.
 real std_log(real x) {
-  return std::log(x + 1e-5);
+  return std::log(std::max(x, std::numeric_limits<real>::min()));
 }
 
 Loss::Loss(std::shared_ptr<Matrix>& wo) : wo_(wo) {
@@ -146,7 +152,7 @@ void HierarchicalSoftmaxLoss::dfs(
     real score,
     Predictions& heap,
     const Vector& hidden) const {
-  if (score < std_log(threshold)) {
+  if (threshold > 0 && score < std_log(threshold)) {
     return;
   }
   if (heap.size() == k && score < heap.front().first) {

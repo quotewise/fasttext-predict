@@ -233,8 +233,9 @@ bool FastText::predictLine(
   Predictions linePredictions;
   predict(k, words, linePredictions, threshold);
   for (const auto& p : linePredictions) {
-    predictions.push_back(
-        std::make_pair(std::exp(p.first), dict_->getLabel(p.second)));
+    // exp(log(p)) can round a hair above 1.
+    predictions.push_back(std::make_pair(
+        std::min(std::exp(p.first), real(1)), dict_->getLabel(p.second)));
   }
 
   return true;

@@ -28,6 +28,37 @@ def test_empty_list():
     assert load("sup_softmax.bin").predict([]) == ([], [])
 
 
+def test_k_all_returns_every_label(sup_model):
+    # Upstream dropped labels under 1e-5 on hierarchical softmax even at threshold 0.
+    _, model, _ = sup_model
+    for text in TEXTS:
+        labels, _ = model.predict(text, k=-1, on_unicode_error="replace")
+        assert sorted(labels) == sorted(model.get_labels(on_unicode_error="replace"))
+
+
+def test_probabilities_are_probabilities(sup_model):
+    # Upstream added 1e-5 to every probability, so confident ones exceeded 1.
+    _, model, _ = sup_model
+    for text in TEXTS + ["goal match team score"]:
+        _, probs = model.predict(text, k=-1, on_unicode_error="replace")
+        assert all(0.0 <= p <= 1.0 for p in probs)
+
+
+@pytest.mark.parametrize("name", ["sup_softmax.bin", "sup_hs.bin", "sup_quant.ftz"])
+def test_distributions_sum_to_one(name):
+    # softmax and hierarchical softmax give a distribution over labels
+    # (one-vs-all and negative sampling are independent sigmoids).
+    model = load(name)
+    for text in TEXTS:
+        _, probs = model.predict(text, k=-1)
+        assert sum(probs) == pytest.approx(1.0, abs=1e-5)
+
+
+def test_confident_prediction_is_at_most_one():
+    _, probs = load("sup_softmax.bin").predict("goal match team score")
+    assert 0.999 < probs[0] <= 1.0
+
+
 @pytest.mark.parametrize("k", [0, -2])
 def test_invalid_k_raises(k):
     with pytest.raises(ValueError):

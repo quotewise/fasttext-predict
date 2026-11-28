@@ -57,7 +57,9 @@ std::vector<std::pair<fasttext::real, py::str>> castToPythonString(
   return transformedPredictions;
 }
 
-PYBIND11_MODULE(fasttext_pybind, m) {
+// Free-threading safe: after loading, every method only reads the model and
+// keeps per-call state on the stack.
+PYBIND11_MODULE(fasttext_pybind, m, py::mod_gil_not_used()) {
   m.def("tokenize", [](const std::string& text) {
     ReleaseGilFor release(text.size());
     std::vector<std::string> tokens;

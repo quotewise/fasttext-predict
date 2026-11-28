@@ -1,3 +1,5 @@
+import sys
+import sysconfig
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -33,3 +35,10 @@ def test_concurrent_calls_match_serial(name):
         results = list(pool.map(lambda _: run_all(name), range(32)))
     assert all(r == expected for r in results)
 
+@pytest.mark.skipif(
+    not sysconfig.get_config_var("Py_GIL_DISABLED"), reason="needs free-threaded CPython"
+)
+def test_import_keeps_gil_disabled():
+    # conftest imported fasttext; an extension not marked free-threading safe
+    # would have re-enabled the GIL on import.
+    assert not sys._is_gil_enabled()  # pylint: disable=protected-access

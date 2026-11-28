@@ -39,7 +39,8 @@ markers = ["network: downloads a real model; skipped when offline"]
 faulthandler_timeout = 60
 
 [tool.cibuildwheel]
-build = "cp311-* cp312-* cp313-* cp314-*"
+# cp314t: free-threaded CPython (no GIL); predict scales across threads.
+build = "cp311-* cp312-* cp313-* cp314-* cp314t-*"
 # Build every architecture the runner can build natively; the workflow provides
 # one runner per architecture (x86_64/aarch64 on Linux, AMD64/ARM64 on Windows,
 # x86_64/arm64 on macOS).
@@ -53,5 +54,6 @@ test-command = "pytest {project}/tests -m \"not network\""
 MACOSX_DEPLOYMENT_TARGET = "10.13"
 
 [build-system]
-requires = ["setuptools>=42", "pybind11>=2.10.0", "wheel"]
+# 3.0 for free-threaded CPython 3.14t support (mod_gil_not_used needs 2.13).
+requires = ["setuptools>=42", "pybind11>=3.0", "wheel"]
 build-backend = "setuptools.build_meta"

@@ -73,6 +73,19 @@ const std::vector<int32_t>& Dictionary::getSubwords(int32_t i) const {
   return words_[i].subwords;
 }
 
+const std::vector<int32_t> Dictionary::getSubwords(
+    const std::string& word) const {
+  int32_t i = getId(word);
+  if (i >= 0) {
+    return getSubwords(i);
+  }
+  std::vector<int32_t> ngrams;
+  if (word != EOS) {
+    computeSubwords(BOW + word + EOW, ngrams);
+  }
+  return ngrams;
+}
+
 bool Dictionary::discard(int32_t id, real rand) const {
   assert(id >= 0);
   assert(id < nwords_);
@@ -87,6 +100,11 @@ int32_t Dictionary::getId(const std::string& w, uint32_t h) const {
   return word2int_[id];
 }
 
+int32_t Dictionary::getId(const std::string& w) const {
+  int32_t h = find(w);
+  return word2int_[h];
+}
+
 entry_type Dictionary::getType(int32_t id) const {
   assert(id >= 0);
   assert(id < size_);
@@ -95,6 +113,12 @@ entry_type Dictionary::getType(int32_t id) const {
 
 entry_type Dictionary::getType(const std::string& w) const {
   return (w.find(args_->label) == 0) ? entry_type::label : entry_type::word;
+}
+
+std::string Dictionary::getWord(int32_t id) const {
+  assert(id >= 0);
+  assert(id < size_);
+  return words_[id].word;
 }
 
 // The correct implementation of fnv should be:
@@ -150,7 +174,7 @@ void Dictionary::initNgrams() {
   }
 }
 
-bool Dictionary::readWord(std::istream& in, std::string& word) const {
+bool Dictionary::readWord(std::istream& in, std::string& word) {
   int c;
   std::streambuf& sb = *in.rdbuf();
   word.clear();

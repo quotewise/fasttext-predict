@@ -10,3 +10,7 @@ from __future__ import print_function
 from __future__ import unicode_literals
 
 from .FastText import load_model
+from .FastText import tokenize
+from .FastText import EOS
+from .FastText import BOW
+from .FastText import EOW

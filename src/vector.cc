@@ -29,6 +29,21 @@ void Vector::mul(real a) {
   }
 }
 
+real Vector::norm() const {
+  real sum = 0;
+  for (int64_t i = 0; i < size(); i++) {
+    sum += data_[i] * data_[i];
+  }
+  return std::sqrt(sum);
+}
+
+void Vector::addVector(const Vector& source) {
+  assert(size() == source.size());
+  for (int64_t i = 0; i < size(); i++) {
+    data_[i] += source.data_[i];
+  }
+}
+
 void Vector::addRow(const Matrix& A, int64_t i, real a) {
   assert(i >= 0);
   assert(i < A.size(0));

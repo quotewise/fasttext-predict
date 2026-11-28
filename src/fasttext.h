@@ -44,11 +44,24 @@ class FastText {
   std::vector<int64_t> getTargetCounts() const;
   std::shared_ptr<Loss> createLoss(std::shared_ptr<Matrix>& output);
   void buildModel();
+  void addInputVector(Vector&, int32_t) const;
 
  public:
+  FastText();
+
+  int32_t getWordId(const std::string& word) const;
+
+  int32_t getLabelId(const std::string& label) const;
+
+  void getWordVector(Vector& vec, const std::string& word) const;
+
+  std::shared_ptr<const Dictionary> getDictionary() const;
+
   void loadModel(std::istream& in);
 
   void loadModel(const std::string& filename);
+
+  void getSentenceVector(std::istream& in, Vector& vec);
 
   void predict(
       int32_t k,
@@ -63,5 +76,9 @@ class FastText {
       real threshold) const;
 
   std::vector<std::string> getLabels() const;
+
+  int getDimension() const;
+
+  bool isQuant() const;
 };
 } // namespace fasttext

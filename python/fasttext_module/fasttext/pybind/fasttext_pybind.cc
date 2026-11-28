@@ -107,12 +107,74 @@ PYBIND11_MODULE(fasttext_pybind, m) {
             return std::make_pair(allLabels, allProbabilities);
           })
       .def(
+          "getVocab",
+          [](fasttext::FastText& m, const char* onUnicodeError) {
+            std::vector<py::str> vocab_list;
+            std::vector<int64_t> vocab_freq;
+            std::shared_ptr<const fasttext::Dictionary> d = m.getDictionary();
+            vocab_freq = d->getCounts(fasttext::entry_type::word);
+            for (int32_t i = 0; i < vocab_freq.size(); i++) {
+              vocab_list.push_back(
+                  castToPythonString(d->getWord(i), onUnicodeError));
+            }
+            return std::pair<std::vector<py::str>, std::vector<int64_t>>(
+                vocab_list, vocab_freq);
+          })
+      .def(
           "getLabels",
           [](fasttext::FastText& m, const char* onUnicodeError) {
-            std::vector<py::str> labels;
-            for (const auto& label : m.getLabels()) {
-              labels.push_back(castToPythonString(label, onUnicodeError));
+            std::vector<py::str> labels_list;
+            std::vector<int64_t> labels_freq;
+            std::shared_ptr<const fasttext::Dictionary> d = m.getDictionary();
+            labels_freq = d->getCounts(fasttext::entry_type::label);
+            for (int32_t i = 0; i < labels_freq.size(); i++) {
+              labels_list.push_back(
+                  castToPythonString(d->getLabel(i), onUnicodeError));
             }
-            return labels;
-          });
+            return std::pair<std::vector<py::str>, std::vector<int64_t>>(
+                labels_list, labels_freq);
+          })
+      .def(
+          "tokenize",
+          [](fasttext::FastText& m, const std::string text) {
+            std::vector<std::string> text_split;
+            std::stringstream ioss(text);
+            std::string token;
+            while (!ioss.eof()) {
+              while (fasttext::Dictionary::readWord(ioss, token)) {
+                text_split.push_back(token);
+              }
+            }
+            return text_split;
+          })
+      .def(
+          "getWordId",
+          [](fasttext::FastText& m, const std::string& word) {
+            return m.getWordId(word);
+          })
+      .def(
+          "getLabelId",
+          [](fasttext::FastText& m, const std::string& label) {
+            return m.getLabelId(label);
+          })
+      // upstream fills a buffer-protocol Vector for numpy; we return a list
+      .def(
+          "getWordVector",
+          [](fasttext::FastText& m, const std::string word) {
+            fasttext::Vector vec(m.getDimension());
+            m.getWordVector(vec, word);
+            return std::vector<fasttext::real>(
+                vec.data(), vec.data() + vec.size());
+          })
+      .def(
+          "getSentenceVector",
+          [](fasttext::FastText& m, const std::string text) {
+            fasttext::Vector vec(m.getDimension());
+            std::stringstream ioss(text);
+            m.getSentenceVector(ioss, vec);
+            return std::vector<fasttext::real>(
+                vec.data(), vec.data() + vec.size());
+          })
+      .def("getDimension", [](fasttext::FastText& m) { return m.getDimension(); })
+      .def("isQuant", [](fasttext::FastText& m) { return m.isQuant(); });
 }

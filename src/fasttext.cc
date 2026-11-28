@@ -125,10 +125,13 @@ void FastText::loadModel(std::istream& in) {
     // backward compatibility: old supervised models do not use char ngrams.
     args_->maxn = 0;
   }
+  // bucket divides subword and word n-gram hashes.
+  if (args_->bucket == 0 && (args_->maxn > 0 || args_->wordNgrams > 1)) {
+    invalidModel("bucket is 0 but the model uses subwords or word n-grams");
+  }
   dict_ = std::make_shared<Dictionary>(args_, in);
 
-  bool quant_input;
-  in.read((char*)&quant_input, sizeof(bool));
+  bool quant_input = readBool(in, "input matrix flag");
   if (quant_input) {
     quant_ = true;
     input_ = std::make_shared<QuantMatrix>();
@@ -142,11 +145,27 @@ void FastText::loadModel(std::istream& in) {
         "See issue #332 on Github for more information.\n");
   }
 
-  in.read((char*)&args_->qout, sizeof(bool));
+  args_->qout = readBool(in, "output matrix flag");
   if (quant_ && args_->qout) {
     output_ = std::make_shared<QuantMatrix>();
   }
   output_->load(in);
+
+  // Every row index the dictionary can produce must exist, and every row must
+  // be dim wide (rows are added into dim-sized vectors).
+  const int64_t ngramRows =
+      dict_->isPruned() ? dict_->pruneSize() : int64_t(args_->bucket);
+  if (input_->size(1) != args_->dim ||
+      input_->size(0) < int64_t(dict_->nwords()) + ngramRows) {
+    invalidModel("input matrix does not match the dictionary");
+  }
+  const int64_t outputRows = args_->model == model_name::sup
+      ? dict_->nlabels()
+      : dict_->nwords();
+  if (outputRows < 1 || output_->size(0) != outputRows ||
+      output_->size(1) != args_->dim) {
+    invalidModel("output matrix does not match the dictionary");
+  }
 
   buildModel();
 }

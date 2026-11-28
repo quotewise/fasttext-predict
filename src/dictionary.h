@@ -93,8 +93,11 @@ class Dictionary {
   int32_t getLine(std::istream&, std::vector<int32_t>&, std::minstd_rand&)
       const;
   void threshold(int64_t, int64_t);
-  bool isPruned() {
+  bool isPruned() const {
     return pruneidx_size_ >= 0;
+  }
+  int64_t pruneSize() const {
+    return pruneidx_size_;
   }
 };
 

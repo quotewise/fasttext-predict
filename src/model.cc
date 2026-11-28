@@ -46,11 +46,14 @@ void Model::predict(
     real threshold,
     Predictions& heap,
     State& state) const {
+  const int32_t osz = wo_->size(0); // output size
   if (k == Model::kUnlimitedPredictions) {
-    k = wo_->size(0); // output size
+    k = osz;
   } else if (k <= 0) {
     throw std::invalid_argument("k needs to be 1 or higher!");
   }
+  k = std::min(k, osz); // heap.reserve(k + 1) below; k can be INT32_MAX
+
   heap.reserve(k + 1);
   computeHidden(input, state);
 

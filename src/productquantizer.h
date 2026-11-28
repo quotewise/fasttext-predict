@@ -49,6 +49,8 @@ class ProductQuantizer {
   void addcode(Vector&, const uint8_t*, int32_t, real) const;
 
   void load(std::istream&);
+  int32_t dim() const;
+  int32_t nsubq() const;
 };
 
 } // namespace fasttext

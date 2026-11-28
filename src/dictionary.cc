@@ -7,6 +7,7 @@
  */
 
 #include "dictionary.h"
+#include "utils.h"
 
 #include <assert.h>
 
@@ -344,22 +345,46 @@ void Dictionary::load(std::istream& in) {
   in.read((char*)&nlabels_, sizeof(int32_t));
   in.read((char*)&ntokens_, sizeof(int64_t));
   in.read((char*)&pruneidx_size_, sizeof(int64_t));
+  checkStream(in, "dictionary header");
+  if (size_ < 0 || nwords_ < 1 || nlabels_ < 0 ||
+      int64_t(nwords_) + nlabels_ != size_) {
+    invalidModel("inconsistent dictionary sizes");
+  }
+  // Each entry is at least a NUL, an int64 count and a type byte.
+  checkAvailable(in, size_, 1 + sizeof(int64_t) + sizeof(entry_type), "dictionary");
   for (int32_t i = 0; i < size_; i++) {
-    char c;
     entry e;
-    while ((c = in.get()) != 0) {
-      e.word.push_back(c);
-    }
+    std::getline(in, e.word, '\0');
     in.read((char*)&e.count, sizeof(int64_t));
     in.read((char*)&e.type, sizeof(entry_type));
-    words_.push_back(e);
+    checkStream(in, "dictionary");
+    // Words come first, then labels: getLabel() indexes words_[nwords_ + id].
+    const entry_type expected = i < nwords_ ? entry_type::word : entry_type::label;
+    if (e.type != expected) {
+      invalidModel("dictionary entry has the wrong type");
+    }
+    // Counts seed the hierarchical-softmax Huffman tree, whose unbuilt nodes
+    // are 1e15; larger or negative counts can make the tree cyclic.
+    if (e.count < 0 || e.count >= int64_t(1e15)) {
+      invalidModel("dictionary count out of range");
+    }
+    words_.push_back(std::move(e));
   }
   pruneidx_.clear();
-  for (int32_t i = 0; i < pruneidx_size_; i++) {
+  if (pruneidx_size_ < -1) {
+    invalidModel("negative prune index size");
+  }
+  checkAvailable(
+      in, std::max<int64_t>(pruneidx_size_, 0), 2 * sizeof(int32_t), "prune index");
+  for (int64_t i = 0; i < pruneidx_size_; i++) {
     int32_t first;
     int32_t second;
     in.read((char*)&first, sizeof(int32_t));
     in.read((char*)&second, sizeof(int32_t));
+    checkStream(in, "prune index");
+    if (second < 0 || second >= pruneidx_size_) {
+      invalidModel("prune index out of range");
+    }
     pruneidx_[first] = second;
   }
   initTableDiscard();

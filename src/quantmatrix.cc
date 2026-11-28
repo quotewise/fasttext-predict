@@ -7,6 +7,7 @@
  */
 
 #include "quantmatrix.h"
+#include "utils.h"
 
 #include <assert.h>
 #include <iostream>
@@ -44,19 +45,34 @@ void QuantMatrix::addRowToVector(Vector& x, int32_t i) const {
 }
 
 void QuantMatrix::load(std::istream& in) {
-  in.read((char*)&qnorm_, sizeof(qnorm_));
+  qnorm_ = readBool(in, "quantized matrix header");
   in.read((char*)&m_, sizeof(m_));
   in.read((char*)&n_, sizeof(n_));
   in.read((char*)&codesize_, sizeof(codesize_));
+  checkStream(in, "quantized matrix header");
+  // codesize_ = m_ * nsubq is an int32, which bounds m_.
+  if (m_ < 0 || m_ > std::numeric_limits<int32_t>::max() || n_ < 0 ||
+      codesize_ < 0) {
+    invalidModel("bad quantized matrix shape");
+  }
+  checkAvailable(in, codesize_, sizeof(uint8_t), "quantized matrix");
   codes_ = std::vector<uint8_t>(codesize_);
   in.read((char*)codes_.data(), codesize_ * sizeof(uint8_t));
   pq_ = std::unique_ptr<ProductQuantizer>(new ProductQuantizer());
   pq_->load(in);
+  // Row i's codes are codes_[i * nsubq, (i + 1) * nsubq).
+  if (pq_->dim() != n_ || int64_t(codesize_) != m_ * pq_->nsubq()) {
+    invalidModel("quantized matrix does not match its quantizer");
+  }
   if (qnorm_) {
+    checkAvailable(in, m_, sizeof(uint8_t), "quantized norms");
     norm_codes_ = std::vector<uint8_t>(m_);
     in.read((char*)norm_codes_.data(), m_ * sizeof(uint8_t));
     npq_ = std::unique_ptr<ProductQuantizer>(new ProductQuantizer());
     npq_->load(in);
+    if (npq_->dim() != 1) {
+      invalidModel("bad norm quantizer");
+    }
   }
 }
 

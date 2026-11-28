@@ -61,8 +61,15 @@ void DenseMatrix::addRowToVector(Vector& x, int32_t i, real a) const {
 void DenseMatrix::load(std::istream& in) {
   in.read((char*)&m_, sizeof(int64_t));
   in.read((char*)&n_, sizeof(int64_t));
+  checkStream(in, "matrix header");
+  if (m_ < 0 || n_ < 0 ||
+      (n_ > 0 && m_ > std::numeric_limits<int64_t>::max() / n_)) {
+    invalidModel("bad matrix shape");
+  }
+  checkAvailable(in, m_ * n_, sizeof(real), "matrix");
   data_ = std::vector<real>(m_ * n_);
   in.read((char*)data_.data(), m_ * n_ * sizeof(real));
+  checkStream(in, "matrix");
 }
 
 } // namespace fasttext

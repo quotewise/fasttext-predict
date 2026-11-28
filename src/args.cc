@@ -7,6 +7,7 @@
  */
 
 #include "args.h"
+#include "utils.h"
 
 #include <stdlib.h>
 
@@ -61,6 +62,23 @@ void Args::load(std::istream& in) {
   in.read((char*)&(maxn), sizeof(int));
   in.read((char*)&(lrUpdateRate), sizeof(int));
   in.read((char*)&(t), sizeof(double));
+  checkStream(in, "header");
+  if (dim <= 0) {
+    invalidModel("dim must be positive");
+  }
+  if (bucket < 0) {
+    invalidModel("bucket must not be negative");
+  }
+  // computeSubwords compares n-gram lengths as size_t; negatives wrap.
+  if (minn < 0 || maxn < 0) {
+    invalidModel("minn and maxn must not be negative");
+  }
+  if (int(loss) < int(loss_name::hs) || int(loss) > int(loss_name::ova)) {
+    invalidModel("unknown loss");
+  }
+  if (int(model) < int(model_name::cbow) || int(model) > int(model_name::sup)) {
+    invalidModel("unknown model type");
+  }
 }
 
 } // namespace fasttext
